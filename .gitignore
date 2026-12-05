@@ -1,0 +1,30 @@
+# Gradle / Android
+*.apk
+*.aab
+*.ap_
+*.dex
+.gradle/
+build/
+app/build/
+captures/
+.cxx/
+local.properties
+
+# IntelliJ / Android Studio / Kotlin
+.idea/
+.kotlin/
+*.iml
+.navigation/
+.artifacts/
+
+# Python (pc_bridge)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
