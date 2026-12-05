@@ -21,8 +21,8 @@ En PC, el receptor `pc_bridge/mando_pc_bridge.py` multiplexa mediante `select.se
 ## 🏛️ Arquitectura de Triple Transporte (Android ➔ Windows)
 
 ```mermaid
-graph TD
-    subgraph Android ["APP ANDROID (JETPACK COMPOSE + MATERIAL 3)"]
+flowchart TD
+    subgraph Android["APP ANDROID (JETPACK COMPOSE + MATERIAL 3)"]
         A["Gamepad HUD Customizable (DataStore Preferences)"]
         B["TouchpadScreen + Gyroscope Air Mouse (SensorManager)"]
         C["KeyboardScreen (Teclas HID + Texto UTF-8)"]
@@ -31,7 +31,7 @@ graph TD
         F["GamepadWifiManager (Wi-Fi UDP :8888 / USB TCP_NODELAY)"]
     end
 
-    subgraph PC ["RECEPTOR WINDOWS (pc_bridge/mando_pc_bridge.py)"]
+    subgraph PC["RECEPTOR WINDOWS (pc_bridge/mando_pc_bridge.py)"]
         G["Multiplexor select.select + extract_tcp_frames"]
         H["vgamepad (VX360Gamepad -> Driver ViGEmBus)"]
         I["ctypes.windll.user32 (Cursor + Rueda + Teclado)"]
