@@ -1,79 +1,107 @@
-# MandoHID — Android Virtual Gamepad, Air Mouse & PC Bridge
+<div align="center">
 
-Controlador universal para PC desarrollado en **Kotlin (Jetpack Compose)** con un receptor puente de baja latencia en **Python + ViGEmBus**. Convierte un teléfono Android en un mando virtual de **Xbox 360**, **Touchpad**, **Air Mouse con giroscopio** y **teclado remoto** mediante **Bluetooth HID**, **Wi-Fi UDP** o **USB TCP (`TCP_NODELAY`)**.
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0F172A,50:6366F1,100:06B6D4&height=200&section=header&text=MandoHID%20Android-PC&fontSize=44&fontColor=F8FAFC&desc=Controlador%20Universal%20Xbox%20360%2C%20Air%20Mouse%20(Gyro)%20%26%20Teclado%20Remoto&descSize=16&descColor=E0E7FF" width="100%" />
 
-## Arquitectura del Sistema
+# 🎮 MandoHID — Android Virtual Gamepad, Air Mouse & PC Bridge
 
-```text
-+-----------------------------------+       Bluetooth HID (SDP / HidDevice)       +--------------------------+
-|         App Android (MandoHID)    | ------------------------------------------> |   PC Windows Receptor    |
-|  - Gamepad HUD personalizable     |                                             |                          |
-|  - Touchpad + Air Mouse (Gyro)    |       Wi-Fi UDP :8888 / USB TCP :8888       |  pc_bridge/              |
-|  - Teclado remoto & atajos        | ==========================================> |   mando_pc_bridge.py     |
-+-----------------------------------+    Frames binarios MH / MM / MK / MT        |  -> vgamepad (ViGEmBus)  |
-                                                                                  |  -> user32 mouse/kbd     |
-                                                                                  +--------------------------+
+[![Kotlin](https://img.shields.io/badge/Android-Kotlin%20%2B%20Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white&style=for-the-badge)](https://kotlinlang.org/) [![Material 3](https://img.shields.io/badge/UI-Material%203%20Dark%20Neon-00E5FF?logo=materialdesign&logoColor=black&style=for-the-badge)](https://m3.material.io/) [![Bluetooth HID](https://img.shields.io/badge/Protocolo-Bluetooth%20HID%20%7C%20UDP%20%7C%20TCP-0082FC?logo=bluetooth&logoColor=white&style=for-the-badge)](#protocolo-binario) [![Python](https://img.shields.io/badge/PC%20Bridge-Python%203%20%2B%20ViGEmBus-3776AB?logo=python&logoColor=white&style=for-the-badge)](pc_bridge/mando_pc_bridge.py)
+
+</div>
+
+---
+
+### 🌟 Resumen Ejecutivo & Problema que Resuelve
+
+**MandoHID** convierte un smartphone Android (`minSdk = 28`) en un periférico universal de baja latencia para PC Windows: **mando virtual de Xbox 360**, **Touchpad multitáctil**, **Air Mouse controlado por giroscopio** y **teclado remoto**, operando simultáneamente sobre **Bluetooth HID nativo (`BluetoothHidDevice`)**, **Wi-Fi UDP (`:8888`)** y **Cable USB TCP (`TCP_NODELAY`)**.
+
+En PC, el receptor `pc_bridge/mando_pc_bridge.py` multiplexa mediante `select.select` los flujos entrantes con *framing* incremental seguro (`extract_tcp_frames`), emulando un control físico de **Xbox 360 (`VX360Gamepad`)** vía **ViGEmBus** e inyectando eventos nativos de mouse y teclado mediante `ctypes.windll.user32`.
+
+---
+
+## 🏛️ Arquitectura de Triple Transporte (Android ➔ Windows)
+
+```mermaid
+graph TD
+    subgraph Android ["APP ANDROID (JETPACK COMPOSE + MATERIAL 3)"]
+        A["Gamepad HUD Customizable (DataStore Preferences)"]
+        B["TouchpadScreen + Gyroscope Air Mouse (SensorManager)"]
+        C["KeyboardScreen (Teclas HID + Texto UTF-8)"]
+        D["MainViewModel (StateFlow Cache ConcurrentHashMap)"]
+        E["BluetoothHidManager (SDP / BluetoothHidDevice)"]
+        F["GamepadWifiManager (Wi-Fi UDP :8888 / USB TCP_NODELAY)"]
+    end
+
+    subgraph PC ["RECEPTOR WINDOWS (pc_bridge/mando_pc_bridge.py)"]
+        G["Multiplexor select.select + extract_tcp_frames"]
+        H["vgamepad (VX360Gamepad -> Driver ViGEmBus)"]
+        I["ctypes.windll.user32 (Cursor + Rueda + Teclado)"]
+    end
+
+    A --> D
+    B --> D
+    C --> D
+    D --> E
+    D --> F
+    E -->|Bluetooth HID Reports| PC
+    F -->|Frames Binarios MH / MM / MK / MT| G
+    G --> H
+    G --> I
+
+    classDef andr fill:#1E293B,stroke:#38BDF8,stroke-width:2px,color:#F1F5F9;
+    classDef pc fill:#064E3B,stroke:#10B981,stroke-width:2px,color:#F1F5F9;
+
+    class A,B,C,D,E,F andr;
+    class G,H,I pc;
 ```
 
-## Características Principales
+---
 
-### App Android (`com.luisfernando.mandohid`)
-- **Gamepad Completa Personalizable:** Joysticks duales analógicos, D-Pad de 8 direcciones, botones frontales (`A/B/X/Y` o estilo PS), gatillos (`L1/R1/L2/R2`), `Select/Start/Home` y soporte de pantalla completa.
-- **Editor de HUD Persistente:** Modo edición para arrastrar, escalar u ocultar cada control; la distribución se guarda en **Jetpack DataStore Preferences** (`GamepadPreferencesRepository`).
-- **Touchpad & Air Mouse:** Cursor táctil (`1 toque = clic izquierdo`, `2 toques = clic derecho`), botones izquierdo/central/derecho y **Air Mouse** por giroscopio (`Sensor.TYPE_GYROSCOPE`) con ajuste de sensibilidad e inversión de ejes `X/Y`.
-- **Teclado Remoto y Comandos Rápidos:** Envío de texto UTF-8 en ráfaga, teclas de navegación y combinaciones de teclado hacia Windows.
-- **Triple Transporte:**
-  - **Bluetooth HID nativo** (`BluetoothHidDevice` + perfil SDP).
-  - **Wi-Fi UDP** (`8888`) con unicast a IP objetivo y broadcast de subred.
-  - **Cable USB TCP** (`8888`) con `tcpNoDelay = true` para minimizar latencia.
+## 🔀 Flujo de Baja Latencia y Desempaquetado TCP/UDP
 
-### PC Bridge (`pc_bridge/mando_pc_bridge.py`)
-- Multiplexa con `select.select` conexiones **USB TCP** (con buffer por cliente y *framing* incremental seguro) y datagramas **Wi-Fi UDP** en el puerto `8888`.
-- Emula un control **Xbox 360 (`VX360Gamepad`)** mediante `vgamepad` + driver **ViGEmBus**.
-- Inyecta eventos nativos de mouse y teclado en Windows vía `ctypes.windll.user32`.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Jugador as Usuario (Gamepad / Gyro / Touchpad)
+    participant VM as MainViewModel (StateFlow Cache)
+    participant Net as GamepadWifiManager (TCP_NODELAY / UDP)
+    participant Py as mando_pc_bridge.py (extract_tcp_frames)
+    participant Win as ViGEmBus Xbox 360 / user32
 
-## Protocolo Binario
-
-Todos los frames inician con el byte mágico `0x4D` (`'M'`):
-
-| Cabecera | Tipo | Longitud | Payload |
-| :--- | :--- | :--- | :--- |
-| `MH` (`0x4D 0x48`) | Gamepad | `12 bytes` | `[seq, LX, LY, RX, RY, hat, btnLo, btnHi, L2, R2]` |
-| `MM` (`0x4D 0x4D`) | Mouse / Air Mouse | `8 bytes` | `[seq, buttons, dx, dy, wheel, 0x00]` |
-| `MK` (`0x4D 0x4B`) | Keyboard | `8 bytes` | `[seq, modifier, hid_keycode, 0, 0, 0]` |
-| `MT` (`0x4D 0x54`) | Texto UTF-8 | `4 + N bytes` | `[seq, len(<=250), utf8_bytes...]` |
-
-## Estructura del Repositorio
-
-```text
-mandohid-android-pc/
-├── app/src/main/java/com/luisfernando/mandohid/
-│   ├── bluetooth/          # BluetoothHidManager y descriptores HidConstants
-│   ├── data/               # Persistencia de layout con DataStore Preferences
-│   ├── ui/                 # MainViewModel, navegación Compose, Gamepad/Touchpad/Keyboard
-│   └── wifi/               # GamepadWifiManager (UDP + USB TCP)
-├── pc_bridge/
-│   ├── mando_pc_bridge.py  # Receptor TCP/UDP + framing + ViGEmBus + user32
-│   └── requirements.txt    # Dependencia vgamepad
-└── gradle/                 # Wrapper y catálogo de dependencias (libs.versions.toml)
+    Jugador->>VM: Mueve joystick, gira celular o hace doble toque (Derecho)
+    VM->>Net: Empaqueta trama binaria MH (12B) / MM (8B) / MK (8B) / MT (4+N B)
+    Net->>Py: Envía por Socket TCP USB o Datagrama UDP :8888
+    Py->>Py: Resincroniza cabecera 0x4D y extrae frames completos
+    Py->>Win: Actualiza VX360Gamepad.update() o mouse_event/keybd_event
 ```
 
-## Puesta en Marcha
+---
 
-### 1. En el PC (Windows)
-1. Instala el driver gratuito **[ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest)** para habilitar el mando virtual Xbox 360.
-2. Instala las dependencias de Python y ejecuta el puente:
+## 📡 Protocolo Binario Propio (`0x4D` `'M'`)
+
+| Cabecera | Tipo de Control | Tamaño Exacto | Estructura del Payload |
+| :--- | :--- | :---: | :--- |
+| **`MH`** (`0x4D 0x48`) | **Gamepad Xbox 360** | `12 bytes` | `[seq, LX, LY, RX, RY, hat, btnLo, btnHi, L2, R2]` |
+| **`MM`** (`0x4D 0x4D`) | **Mouse / Air Mouse** | `8 bytes` | `[seq, buttons, dx, dy, wheel, 0x00]` |
+| **`MK`** (`0x4D 0x4B`) | **Keyboard HID** | `8 bytes` | `[seq, modifier, hid_keycode, 0x00, 0x00, 0x00]` |
+| **`MT`** (`0x4D 0x54`) | **Texto UTF-8 en Ráfaga** | `4 + N bytes` | `[seq, len(<=250), utf8_bytes...]` |
+
+### Correcciones de Ingeniería Incluidas
+* **Cero leak de corrutinas (`MainViewModel.kt`):** `getControlState()` cachea cada `StateFlow` por `controlId` en `ConcurrentHashMap` usando `SharingStarted.WhileSubscribed(5000)`.
+* **Doble toque coherente (`TouchpadScreen.kt`):** `onDoubleTap` dispara `HidConstants.MOUSE_RIGHT` alineado con la guía visual.
+* **Framing TCP seguro (`mando_pc_bridge.py`):** Buffer incremental por cliente (`tcp_buffers`) con resincronización y límite exacto en `sendTextNetworkPacket()`.
+
+---
+
+## 🚀 Puesta en Marcha (PC Windows + Android)
+
+### 1. En el PC receptor (Windows)
+1. Instala el driver gratuito **[ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest)** para habilitar la emulación Xbox 360.
+2. Instala Python dependencies y ejecuta el puente:
    ```bash
    pip install -r pc_bridge/requirements.txt
    python pc_bridge/mando_pc_bridge.py
    ```
-   El script mostrará tu IP local y abrirá los puertos `8888` TCP y UDP.
 
-### 2. En Android
-1. Abre la raíz del proyecto en **Android Studio** (requiere JDK 11+ / Gradle Android Plugin configurado).
-2. Compila e instala en un dispositivo físico Android 9+ (`minSdk = 28`).
-3. Selecciona modo **Cable USB** (con anclaje USB / `adb reverse tcp:8888 tcp:8888`) o **Wi-Fi** ingresando la IP mostrada por `mando_pc_bridge.py`.
-
-## Tecnologías Utilizadas
-- **Android / Kotlin:** Jetpack Compose, Material 3, StateFlow, Coroutines, DataStore Preferences, SensorManager, BluetoothHidDevice.
-- **PC Bridge / Windows:** Python 3, `socket` + `select`, `vgamepad` (ViGEmBus), Windows `user32` via `ctypes`.
+### 2. En Android Studio
+1. Abre la raíz en **Android Studio** y compila en dispositivo físico Android 9+ (`minSdk = 28`).
+2. Selecciona **Cable USB** (`adb reverse tcp:8888 tcp:8888`) o **Wi-Fi** ingresando la IP impresa por el bridge Python.
