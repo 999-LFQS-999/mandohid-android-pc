@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0F172A,50:6366F1,100:06B6D4&height=200&section=header&text=MandoHID%20Android-PC&fontSize=44&fontColor=F8FAFC&desc=Controlador%20Universal%20Xbox%20360%2C%20Air%20Mouse%20(Gyro)%20%26%20Teclado%20Remoto&descSize=16&descColor=E0E7FF" width="100%" />
+<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0F172A,50:6366F1,100:06B6D4&height=200&section=header&text=MandoHID%20Android-PC&fontSize=44&fontColor=F8FAFC&desc=Controlador%20Universal%20Xbox%20360%2C%20Air%20Mouse%20(Gyro)%20%2B%20Teclado%20Remoto&descSize=16&descColor=E0E7FF" width="100%" />
 
 # 🎮 MandoHID — Android Virtual Gamepad, Air Mouse & PC Bridge
 
